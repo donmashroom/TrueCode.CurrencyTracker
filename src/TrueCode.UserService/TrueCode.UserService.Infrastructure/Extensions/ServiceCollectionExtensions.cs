@@ -60,7 +60,7 @@ public static class ServiceCollectionExtensions
         });
 
         services.AddScoped<IUserRepository, UserRepository>();
-        // services.AddHostedService<DbMigrationService>();
+        services.AddHostedService<DbMigrationService>();
         return services;
     }
 

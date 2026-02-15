@@ -19,13 +19,33 @@ public class DbMigrationService : IHostedService
 
     public async Task StartAsync(CancellationToken token)
     {
-        _logger.LogInformation("Starting database migration...");
+        try
+        {
+            _logger.LogInformation("Starting database migration...");
 
-        using var scope = _serviceProvider.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<UserDbContext>();
-        await dbContext.Database.MigrateAsync(token);
-
-        _logger.LogInformation("Database migration completed.");
+            using var scope = _serviceProvider.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<UserDbContext>();
+            var pendingMigrations = await dbContext.Database.GetPendingMigrationsAsync(token);
+            
+            if (pendingMigrations.Any())
+            {
+                _logger.LogInformation("Applying {Count} pending migrations...", pendingMigrations.Count());
+                
+                // Применяем только недостающие миграции
+                await dbContext.Database.MigrateAsync(token);
+                
+                _logger.LogInformation("Migrations applied successfully");
+            }
+            else
+            {
+                _logger.LogInformation("Database is up to date. No migrations to apply.");
+            }
+            _logger.LogInformation("Database migration completed.");
+        }
+        catch (Npgsql.PostgresException exception)
+        {
+            _logger.LogWarning(exception, "Postgres error.");
+        }
     }
 
     public Task StopAsync(CancellationToken token) => Task.CompletedTask;

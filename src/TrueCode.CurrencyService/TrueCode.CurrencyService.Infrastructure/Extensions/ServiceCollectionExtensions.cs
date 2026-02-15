@@ -75,7 +75,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICurrencyRepository, CurrencyRepository>();
         services.AddScoped<IUpdateInfoRepository, UpdateInfoRepository>();
 
-        // services.AddHostedService<DbMigrationService>();
+        services.AddHostedService<DbMigrationService>();
         return services;
     }
 
