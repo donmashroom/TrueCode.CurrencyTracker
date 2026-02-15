@@ -1,0 +1,97 @@
+version: '3.8'
+
+services:
+  user-db:
+    image: postgres:16
+    container_name: user-service-db
+    restart: always
+    environment:
+      POSTGRES_DB: userdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - user_postgres_data:/var/lib/postgresql/data
+      - ./init-scripts/user-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d userdb" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - truecode-network
+  
+
+  currency-db:
+    image: postgres:16
+    container_name: currency-service-db
+    restart: always
+    environment:
+      POSTGRES_DB: currencydb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432"
+    volumes:
+      - currency_postgres_data:/var/lib/postgresql/data
+      - ./init-scripts/currency-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d currencydb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - truecode-network
+  
+
+  user-service:
+    build:
+      context: .
+      dockerfile: src/TrueCode.UserService/TrueCode.UserService.API/Dockerfile
+    container_name: user-service-api
+    restart: always
+    ports:
+      - "5001:80"
+    environment:
+      - ASPNETCORE_URLS=http://+:80
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Host=user-db;Database=userdb;Username=postgres;Password=postgres;
+      - Jwt__Key=${JWT_KEY:-your-super-secret-key-min-32-chars-long-here}
+    depends_on:
+      user-db:
+        condition: service_healthy
+    networks:
+      - truecode-network
+
+  currency-service:
+    build:
+      context: .
+      dockerfile: src/TrueCode.CurrencyService/TrueCode.CurrencyService.Api/Dockerfile
+    container_name: currency-service-api
+    restart: always
+    ports:
+      - "5002:80"
+    environment:
+      - ASPNETCORE_URLS=http://+:80
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Host=currency-db;Database=currencydb;Username=postgres;Password=postgres;
+      - UserService__BaseUrl=http://user-service:80
+      - Jwt__Key=${JWT_KEY:-your-super-secret-key-min-32-chars-long-here}
+    depends_on:
+      currency-db:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+    networks:
+      - truecode-network
+
+networks:
+  truecode-network:
+    driver: bridge
+
+volumes:
+  user_postgres_data:
+    driver: local
+  currency_postgres_data:
+    driver: local
